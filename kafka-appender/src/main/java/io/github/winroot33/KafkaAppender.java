@@ -10,16 +10,23 @@ import org.apache.logging.log4j.core.config.plugins.Plugin;
 import org.apache.logging.log4j.core.config.plugins.PluginAttribute;
 import org.apache.logging.log4j.core.config.plugins.PluginElement;
 import org.apache.logging.log4j.core.config.plugins.PluginFactory;
+import org.apache.logging.log4j.status.StatusLogger;
 
 import java.io.Serializable;
 
+/**
+ * Реализация Appender для log4j2
+ *
+ * @author Mikhail Vasiliev (winroot123@gmail.com)
+ */
 @Plugin(
         name = "KafkaAppender",
         category = Core.CATEGORY_NAME,
         elementType = Appender.ELEMENT_TYPE
 )
-public class KafkaAppender extends AbstractAppender {
 
+public class KafkaAppender extends AbstractAppender {
+    private static final StatusLogger LOGGER = StatusLogger.getLogger();
     private final KafkaAppenderConfigurationProperties kafkaConfig;
     private KafkaLoggingProducer kafkaLoggingProducer;
 
@@ -35,6 +42,17 @@ public class KafkaAppender extends AbstractAppender {
         this.kafkaConfig = kafkaConfig;
     }
 
+    /**
+     * Создания Appender с параметрами из xml конфига
+     *
+     * @param name             имя аппендера
+     * @param filter           фильтр
+     * @param layout           формат сообщения
+     * @param bootstrapServers адреса kafka серверов
+     * @param topicName        имя топика
+     * @param partitionCount   количество партиций
+     * @param replicaCount     количество реплик
+     */
     @PluginFactory
     public static KafkaAppender createAppender(
             @PluginAttribute("name") String name,
@@ -42,8 +60,8 @@ public class KafkaAppender extends AbstractAppender {
             @PluginElement("Layout") Layout<? extends Serializable> layout,
             @PluginAttribute("bootstrapServers") String bootstrapServers,
             @PluginAttribute("topicName") String topicName,
-            @PluginAttribute("partitionCount") int partitionCount,
-            @PluginAttribute("replicaCount") int replicaCount
+            @PluginAttribute(value = "partitionCount", defaultInt = 1) int partitionCount,
+            @PluginAttribute(value = "replicaCount", defaultInt = 1) int replicaCount
 
     ) {
         KafkaAppenderConfigurationProperties kafkaConfig = new KafkaAppenderConfigurationProperties(
@@ -62,6 +80,9 @@ public class KafkaAppender extends AbstractAppender {
         );
     }
 
+    /**
+     * Запуск kafka  продюсера
+     */
     @Override
     public void start() {
         super.start();
@@ -73,6 +94,9 @@ public class KafkaAppender extends AbstractAppender {
         kafkaLoggingProducer.init();
     }
 
+    /**
+     * Остановка kafka продюсера
+     */
     @Override
     public void stop() {
         super.stop();
@@ -81,6 +105,11 @@ public class KafkaAppender extends AbstractAppender {
         }
     }
 
+    /**
+     * Добавление Kafka eventa
+     *
+     * @param event The LogEvent.
+     */
     @Override
     public void append(LogEvent event) {
         if (kafkaLoggingProducer == null) {
@@ -90,5 +119,4 @@ public class KafkaAppender extends AbstractAppender {
         String message = getLayout().toSerializable(event).toString();
         kafkaLoggingProducer.send(message);
     }
-
 }

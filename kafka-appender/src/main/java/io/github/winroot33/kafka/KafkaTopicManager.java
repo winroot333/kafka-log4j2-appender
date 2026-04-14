@@ -13,9 +13,14 @@ import java.util.concurrent.ExecutionException;
 
 /**
  * Класс для управления топиками логгера
+ *
+ * @author Mikhail Vasiliev (winroot123@gmail.com)
  */
 public class KafkaTopicManager {
     private static final StatusLogger LOGGER = StatusLogger.getLogger();
+    private static final String ERROR_MESSAGE = """
+            Failed to create topic: %s
+            Error: %s""";
 
     private final KafkaAppenderConfigurationProperties kafkaConfig;
 
@@ -27,6 +32,7 @@ public class KafkaTopicManager {
      * Создает топик для логгера, если он еще не существует
      */
     public void createTopicIfNotExists() {
+        LOGGER.info("Starting to create Kafka logging topic if it doesn't exist");
         Properties adminProps = new Properties();
         adminProps.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaConfig.bootstrapServers());
         try (AdminClient adminClient = AdminClient.create(adminProps)) {
@@ -37,21 +43,30 @@ public class KafkaTopicManager {
                         kafkaConfig.partitionCount(),
                         kafkaConfig.replicaCount().shortValue()
                 );
+                LOGGER.info("Successfully created Kafka logging topic");
             }
+            LOGGER.info("Kafka topic is already created");
+
         } catch (InterruptedException e) {
+            String error = ERROR_MESSAGE.formatted(kafkaConfig.topicName(), e.getMessage());
+            LOGGER.error(error);
             Thread.currentThread().interrupt();
-            throw new LoggingKafkaException("Failed to create logging topic: " + kafkaConfig.topicName());
+            throw new LoggingKafkaException(error);
+
         } catch (Exception e) {
-            throw new LoggingKafkaException("Failed to create logging topic: " + kafkaConfig.topicName());
+            String error = ERROR_MESSAGE.formatted(kafkaConfig.topicName(), e.getMessage());
+            LOGGER.error(error);
+            throw new LoggingKafkaException(error);
         }
     }
 
     /**
      * Создание топика
+     *
      * @param adminClient KafkaAdminClient для управления топиками
-     * @param topicName имя топика
-     * @param partitions количество партиций
-     * @param replicas количество реплик
+     * @param topicName   имя топика
+     * @param partitions  количество партиций
+     * @param replicas    количество реплик
      */
     private void createTopic(AdminClient adminClient, String topicName, int partitions, short replicas)
             throws ExecutionException, InterruptedException {
@@ -63,8 +78,9 @@ public class KafkaTopicManager {
 
     /**
      * Проверка существует ли топик
+     *
      * @param adminClient KafkaAdminClient для управления топиками
-     * @param topicName имя топика
+     * @param topicName   имя топика
      * @return true - существует, false - нет
      */
     private boolean topicExists(AdminClient adminClient, String topicName) throws ExecutionException, InterruptedException {

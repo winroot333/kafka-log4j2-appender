@@ -1,8 +1,5 @@
 package io.github.winroot33.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.github.winroot33.exception.LoggingKafkaException;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -14,18 +11,24 @@ import org.apache.logging.log4j.status.StatusLogger;
 import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 
-
+/**
+ * Класс для создания продюсера отправки кафка логов
+ *
+ * @author Mikhail Vasiliev (winroot123@gmail.com)
+ */
 public class KafkaLoggingProducer {
     private static final StatusLogger LOGGER = StatusLogger.getLogger();
     private final KafkaAppenderConfigurationProperties kafkaConfig;
     private KafkaProducer<String, String> producer;
-    private ObjectMapper objectMapper;
 
 
     public KafkaLoggingProducer(KafkaAppenderConfigurationProperties kafkaConfig) {
         this.kafkaConfig = kafkaConfig;
     }
 
+    /**
+     * Инициализация Kafka продюсера
+     */
     public void init() {
         Properties props = new Properties();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaConfig.bootstrapServers());
@@ -34,11 +37,11 @@ public class KafkaLoggingProducer {
         props.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
 
         producer = new KafkaProducer<>(props);
-
-        objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
     }
 
+    /**
+     * Закрытие Kafka продюсера
+     */
     public void close() {
         if (producer != null) {
             producer.flush();
@@ -46,17 +49,17 @@ public class KafkaLoggingProducer {
         }
     }
 
-
+    /**
+     * Отправка сообщения в Kafka
+     *
+     * @param message сообщение для отправки
+     */
     public void send(String message) {
         try {
-//            String json = objectMapper.writeValueAsString(dto);
-            String json = objectMapper.writeValueAsString(message);
-            //todo этот json переделать
-
             ProducerRecord<String, String> producerRecord = new ProducerRecord<>(
                     kafkaConfig.topicName(),
                     null,
-                    json
+                    message
             );
 
             RecordMetadata metadata = producer.send(producerRecord).get();
@@ -67,8 +70,6 @@ public class KafkaLoggingProducer {
             throw new LoggingKafkaException("Failed to send Kafka logs: " + e.getMessage());
         } catch (ExecutionException e) {
             throw new LoggingKafkaException("Failed to send Kafka logs: " + e.getMessage());
-        } catch (JsonProcessingException e) {
-            throw new LoggingKafkaException("Failed to send Kafka logs, serialization error");
         }
     }
 }
